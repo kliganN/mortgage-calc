@@ -4,18 +4,67 @@ import { FloatingNavbar } from "@/components/floating-navbar";
 import { PageSeo } from "@/components/page-seo";
 import { Toaster } from "@/components/ui/sonner";
 
+interface VkPageView {
+	id: string;
+	type: "pageView";
+	url: string;
+	referrer: string;
+}
+
 declare global {
 	interface Window {
-		trackVkPageView?: (pathname: string, search: string) => void;
+		_tmr?: { push(event: VkPageView): void };
 	}
+}
+
+function getVkPath(pathname: string, search: string) {
+	const path = pathname.replace(/\/+$/, "") || "/";
+	if (
+		!["/", "/calculator", "/about"].includes(path) ||
+		new URLSearchParams(search).has("s")
+	) {
+		return null;
+	}
+	return path;
+}
+
+function sendVkPageView(event: VkPageView) {
+	if (window._tmr) {
+		window._tmr.push(event);
+		return;
+	}
+	if (import.meta.env.DEV) return;
+
+	// После входа на персональную страницу счётчик запускается на публичном маршруте.
+	window._tmr = [event];
+	const marker = document.getElementById("tmr-code");
+	if (marker?.tagName === "SCRIPT") return;
+	marker?.remove();
+	const script = document.createElement("script");
+	script.id = "tmr-code";
+	script.async = true;
+	script.src = "https://top-fwz1.mail.ru/js/code.js";
+	document.head.append(script);
 }
 
 export default function App() {
 	const { pathname, search, hash } = useLocation();
 	const previousPath = useRef(pathname);
+	const vkPath = getVkPath(pathname, search);
+	const previousVkPath = useRef(vkPath);
 	useEffect(() => {
-		window.trackVkPageView?.(pathname, search);
-	}, [pathname, search]);
+		// Первый просмотр отправляет исходный скрипт в HTML.
+		const previous = previousVkPath.current;
+		previousVkPath.current = vkPath;
+		if (!vkPath || vkPath === previous) return;
+		const origin = window.location.origin;
+		sendVkPageView({
+			id: "3826611",
+			type: "pageView",
+			url: origin + vkPath + search,
+			referrer: previous ? origin + previous : "",
+		});
+	}, [vkPath, search]);
 	useEffect(() => {
 		// После примера в середине главной калькулятор открывается с начала.
 		if (

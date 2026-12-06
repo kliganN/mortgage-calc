@@ -10,6 +10,12 @@ import {
 
 const root = resolve(import.meta.dirname, "..");
 const template = await readFile(resolve(root, "dist/index.html"), "utf8");
+// Вставляем код из кабинета VK после сборки, чтобы его текст остался исходным.
+const vkPixelHead = await readFile(
+	resolve(root, "scripts/vk-pixel-head.html.txt"),
+	"utf8",
+);
+const pagesWithVkPixel = new Set(["/", "/calculator", "/about"]);
 for (const [path, file] of [
 	["/", "index.html"],
 	["/calculator", "calculator/index.html"],
@@ -21,6 +27,9 @@ for (const [path, file] of [
 	const html = template
 		.replace('<div id="root">', '<div id="root" data-prerender>')
 		.replace("<!--seo-head-->", () => renderSeoHead(getSeo(path, siteUrl)))
+		.replace("<!--vk-pixel-head-->", () =>
+			pagesWithVkPixel.has(path) ? vkPixelHead : "",
+		)
 		.replace("<!--app-html-->", () => render(path));
 	const destination = resolve(root, "dist", file);
 	await mkdir(resolve(destination, ".."), { recursive: true });

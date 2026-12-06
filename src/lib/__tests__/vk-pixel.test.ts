@@ -1,70 +1,65 @@
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext } from "node:vm";
 import { expect, it, vi } from "vitest";
 
-const html = readFileSync(
+const template = readFileSync(
 	new URL("../../../index.html", import.meta.url),
 	"utf8",
 );
 
 function openPage(path: string) {
-	const location = new URL(path, "https://example.test");
+	const head = template.match(/<head>([\s\S]*?)<\/head>/)?.[1];
+	expect(head).toContain("<!--vk-pixel-head-->");
+	const fragment = readFileSync(
+		new URL("../../../scripts/vk-pixel-head.html.txt", import.meta.url),
+		"utf8",
+	);
+	const scripts = [...fragment.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
 	const append = vi.fn();
-	const window: {
-		_tmr?: unknown[];
-		trackVkPageView?: (pathname: string, search: string) => void;
-	} = {};
-	const script = html.match(/<script id="vk-pixel">([\s\S]*?)<\/script>/)?.[1];
-	expect(script).toBeDefined();
-	runInNewContext(script!, {
-		URL,
+	const insertBefore = vi.fn();
+	const window: { _tmr?: unknown[] } = {};
+	const context = createContext({
 		URLSearchParams,
 		document: {
-			referrer: "https://referrer.test/?s=private",
-			createElement: () => ({}),
+			createElement: (tag: string) => ({ tagName: tag.toUpperCase() }),
+			getElementById: (id: string) =>
+				append.mock.calls
+					.map(([element]) => element)
+					.find((element) => element.id === id),
+			getElementsByTagName: () => [{ parentNode: { insertBefore } }],
 			head: { append },
 		},
-		location,
+		location: new URL(path, "https://example.test"),
 		window,
 	});
-	return { append, window };
+
+	for (const [, script] of scripts) runInContext(script!, context);
+	return { insertBefore, window };
 }
 
 it.each(["/?s=private", "/calculator?%73=private", "/report", "/missing"])(
 	"пропускает загрузку счётчика при прямом открытии %s",
 	(path) => {
-		const { append, window } = openPage(path);
-		expect(append).not.toHaveBeenCalled();
+		const { insertBefore, window } = openPage(path);
+		expect(insertBefore).not.toHaveBeenCalled();
 		expect(window._tmr).toBeUndefined();
 	},
 );
 
-it("считает публичные просмотры без дублей и загружает счётчик один раз", () => {
-	const { append, window } = openPage("/?utm_source=vk#example");
-	const navigate = window.trackVkPageView!;
-	navigate("/", "?utm_source=vk");
-	navigate("/calculator", "");
-	navigate("/calculator/", "");
-	navigate("/calculator", "?s=private");
-	navigate("/calculator", "");
-	navigate("/about", "");
-
-	expect(append).toHaveBeenCalledExactlyOnceWith(
-		expect.objectContaining({
-			async: true,
-			src: "https://top-fwz1.mail.ru/js/code.js",
-		}),
-	);
-	expect(window._tmr).toMatchObject([
-		{
-			id: "3826611",
-			type: "pageView",
-			url: "https://example.test/?utm_source=vk",
-			referrer: "https://referrer.test",
-		},
-		{ url: "https://example.test/calculator" },
-		{ url: "https://example.test/calculator" },
-		{ url: "https://example.test/about" },
-	]);
-	expect(JSON.stringify(window._tmr)).not.toContain("private");
-});
+it.each(["/?rb_clickid=test&utm_source=vk", "/calculator", "/about"])(
+	"запускает оригинальный загрузчик на %s",
+	(path) => {
+		const { insertBefore, window } = openPage(`${path}#heading`);
+		expect(insertBefore).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				id: "tmr-code",
+				async: true,
+				src: "https://top-fwz1.mail.ru/js/code.js",
+			}),
+			expect.anything(),
+		);
+		expect(window._tmr).toMatchObject([
+			{ id: "3826611", type: "pageView", url: `https://example.test${path}` },
+		]);
+	},
+);

@@ -1,0 +1,38 @@
+<script>
+  (() => {
+    const path = location.pathname.replace(/\/+$/, "") || "/";
+    if (["/", "/calculator", "/about"].includes(path) &&
+        !new URLSearchParams(location.search).has("s")) return;
+
+    // Штатный загрузчик VK пропускает вставку скрипта, если tmr-code уже есть.
+    const marker = document.createElement("meta");
+    marker.id = "tmr-code";
+    document.head.append(marker);
+  })();
+</script>
+<!-- Top.Mail.Ru counter -->
+<script type="text/javascript">
+var _tmr = window._tmr || (window._tmr = []);
+_tmr.push({id: "3826611", type: "pageView", start: (new Date()).getTime()});
+(function (d, w, id) {
+  if (d.getElementById(id)) return;
+  var ts = d.createElement("script"); ts.type = "text/javascript"; ts.async = true; ts.id = id;
+  ts.src = "https://top-fwz1.mail.ru/js/code.js";
+  var f = function () {var s = d.getElementsByTagName("script")[0]; s.parentNode.insertBefore(ts, s);};
+  if (w.opera == "[object Opera]") { d.addEventListener("DOMContentLoaded", f, false); } else { f(); }
+})(document, window, "tmr-code");
+</script>
+<!-- /Top.Mail.Ru counter -->
+<script>
+  (() => {
+    if (document.getElementById("tmr-code")?.tagName === "META") {
+      window._tmr = undefined;
+      return;
+    }
+    // Скрипт загружается асинхронно: сохраняем адрес входа до смены маршрута.
+    const firstView = Array.isArray(window._tmr) ? window._tmr.at(-1) : null;
+    if (firstView?.id === "3826611" && firstView.type === "pageView") {
+      firstView.url = location.origin + location.pathname + location.search;
+    }
+  })();
+</script>

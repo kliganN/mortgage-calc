@@ -7,53 +7,11 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#047857" />
-    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="referrer" content="strict-origin" />
     <!--seo-head-->
+    <!--vk-pixel-head-->
   </head>
   <body>
-    <script id="vk-pixel">
-      (() => {
-        const publicPaths = new Set(["/", "/calculator", "/about"]);
-        const origin = location.origin;
-        let previousPath;
-        let loaded = false;
-
-        window.trackVkPageView = (pathname, search) => {
-          const path = pathname.replace(/\/+$/, "") || "/";
-          // Параметр s содержит исходные данные ипотечного расчёта.
-          if (!publicPaths.has(path) || new URLSearchParams(search).has("s")) {
-            previousPath = undefined;
-            return;
-          }
-          if (path === previousPath) return;
-
-          const referrer = previousPath
-            ? origin + previousPath
-            : document.referrer
-              ? new URL(document.referrer).origin
-              : "";
-          previousPath = path;
-          window._tmr ??= [];
-          window._tmr.push({
-            id: "3826611",
-            type: "pageView",
-            start: Date.now(),
-            url: origin + path + search,
-            referrer,
-          });
-
-          if (loaded) return;
-          loaded = true;
-          const script = document.createElement("script");
-          script.id = "tmr-code";
-          script.async = true;
-          script.src = "https://top-fwz1.mail.ru/js/code.js";
-          document.head.append(script);
-        };
-
-        window.trackVkPageView(location.pathname, location.search);
-      })();
-    </script>
     <div id="root"><!--app-html--></div>
     <noscript>Для изменения параметров ипотеки включите JavaScript. Описание методики доступно на <a href="/about">странице помощи</a>.</noscript>
     <script type="module" src="/src/main.tsx"></script>
