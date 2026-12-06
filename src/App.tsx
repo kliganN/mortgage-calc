@@ -4,9 +4,18 @@ import { FloatingNavbar } from "@/components/floating-navbar";
 import { PageSeo } from "@/components/page-seo";
 import { Toaster } from "@/components/ui/sonner";
 
+declare global {
+	interface Window {
+		trackVkPageView?: (pathname: string, search: string) => void;
+	}
+}
+
 export default function App() {
-	const { pathname, hash } = useLocation();
+	const { pathname, search, hash } = useLocation();
 	const previousPath = useRef(pathname);
+	useEffect(() => {
+		window.trackVkPageView?.(pathname, search);
+	}, [pathname, search]);
 	useEffect(() => {
 		// После примера в середине главной калькулятор открывается с начала.
 		if (
